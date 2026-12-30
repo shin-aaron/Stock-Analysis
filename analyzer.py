@@ -20,17 +20,22 @@ class StockAnalyzer:
         elif period == "ALL":
             start = self.data.index.min()
         else:
-            print("Invalid period. Choose: 1W, 1M, 3M, 6M, 1Y, ALL")
-            return None
-        self.filtered=self.data.loc[start:end].copy()
+            raise ValueError("Invalid period. Choose: 1W, 1M, 3M, 6M, 1Y, ALL")
+        self.filtered = self.data.loc[start:end].copy()
+        if len(self.filtered) < 3:
+            raise ValueError("Select a longer period to calculate volatility.")
         return self.filtered
     
     def calculate_moving_averages(self):
-        self.filtered['MA50'] = self.data['Close'].rolling(window=50).mean().reindex(self.filtered.index)
-        self.filtered['MA200'] = self.data['Close'].rolling(window=200).mean().reindex(self.filtered.index)
-
+        for window in [50, 200]:
+            self.filtered[f"MA{window}"] = (
+                self.data["Close"].rolling(window=window).mean().reindex(self.filtered.index)
+        )
+            
     def calculate_daily_returns(self):
-        self.filtered['Daily Return'] = self.filtered['Close'].pct_change()*100
+        self.filtered["Daily Return"] = (
+            self.filtered["Close"].pct_change(fill_method=None) * 100
+        )
 
     def get_summary(self):
         start_price=self.filtered["Close"].iloc[0]
