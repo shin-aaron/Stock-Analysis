@@ -1,116 +1,91 @@
-from fetcher import StockFetcher
-from features import FeatureEngineer
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import accuracy_score, classification_report
+"""Evaluate a fixed AAPL model on outcomes observed in 2024 and 2025."""
+
 import pickle
+from pathlib import Path
+
+import pandas as pd
+from sklearn.dummy import DummyClassifier
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import accuracy_score, balanced_accuracy_score, confusion_matrix
+
+from features import FEATURES, FeatureEngineer
+from fetcher import StockFetcher
+
+ROOT = Path(__file__).resolve().parent
+MODEL_PATH = ROOT / "models" / "aapl_through_2023.pkl"
+
+
+def load_prices():
+    """Use the same AAPL series and inclusive dates as the case study."""
+    csv = ROOT / "adjusted_closes.csv"
+    if csv.is_file():
+        data = pd.read_csv(csv, index_col="Date", parse_dates=True)
+        data = data[["AAPL"]].rename(columns={"AAPL": "Close"})
+    else:
+        data = StockFetcher("AAPL", "2020-01-01", "2025-12-31").fetch()
+    data = data.sort_index().loc["2020-01-01":"2025-12-31"]
+    if (len(data) != 1508 or data.index[0] != pd.Timestamp("2020-01-02")
+            or data.index[-1] != pd.Timestamp("2025-12-31")):
+        raise ValueError("Check AAPL coverage. Expected 1,508 daily closes in 2020–2025.")
+    return data
+
 
 class StockTrainer:
     def __init__(self):
         self.model = RandomForestClassifier(n_estimators=100, random_state=42)
-        self.features = ["MA7", "MA30", "Daily_Return", "Volatility", "RSI"]
+        self.baseline = DummyClassifier(strategy="most_frequent")
+        self.features = FEATURES
 
-    def prepare_data(self):
-        # Step 1: fetch and build features
-        fetcher = StockFetcher()
-        df = fetcher.fetch()
-        engineer = FeatureEngineer()
-        df = engineer.build_features(df)
-
-        # Step 2: create target column
-        df["Target"] = (df["Close"].shift(-1) > df["Close"]).astype(int)
-        df.dropna(inplace=True)
-        return df
+    def prepare_data(self, prices=None):
+        if prices is None:
+            prices = load_prices()
+        df = FeatureEngineer().build_features(prices)
+        # Features are known at today's close. Tomorrow's close supplies the label.
+        df["TargetDate"] = df.index.to_series().shift(-1)
+        df["NextClose"] = df["Close"].shift(-1)
+        df = df.dropna(subset=["NextClose", "TargetDate"]).copy()
+        df["Target"] = (df["NextClose"] > df["Close"]).astype(int)
+        return df.drop(columns="NextClose")
 
     def split_data(self, df):
-        train = df.loc["2020-01-01" : "2023-12-31"]
-        test = df.loc["2024-01-01" : "2025-12-31"]
-
-        X_train = train[self.features]
-        y_train = train["Target"]
-        X_test = test[self.features]
-        y_test = test["Target"]
-        return X_train, y_train, X_test, y_test
+        # Split by when the answer becomes known, even across a holiday.
+        year = df["TargetDate"].dt.year
+        train = df.loc[year.between(2020, 2023)]
+        test = df.loc[year.between(2024, 2025)]
+        if train.empty or test.empty:
+            raise ValueError("Need labeled examples in both training and test periods.")
+        return train[self.features], train["Target"], test[self.features], test["Target"]
 
     def train(self, X_train, y_train):
         self.model.fit(X_train, y_train)
+        self.baseline.fit(X_train, y_train)
 
     def evaluate(self, X_test, y_test):
-        predictions = self.model.predict(X_test)
-        accuracy = accuracy_score(y_test, predictions)
-        print(f"Test Accuracy: {accuracy:.2%}")
-        print(classification_report(y_test, predictions))
+        scores = {}
+        for name, model in [("Random forest", self.model), ("Majority baseline", self.baseline)]:
+            pred = model.predict(X_test)
+            scores[name] = {
+                "accuracy": accuracy_score(y_test, pred),
+                "balanced": balanced_accuracy_score(y_test, pred),
+                "matrix": confusion_matrix(y_test, pred, labels=[0, 1]),
+            }
+        return scores
 
-    def save_model(self):
-        with open("models/random_forest.pkl", "wb") as f:
-            pickle.dump(self.model, f)
-        print("Model saved!")
+    def save_model(self, path=MODEL_PATH):
+        path.parent.mkdir(exist_ok=True, parents=True)
+        with path.open("wb") as file:
+            pickle.dump(self.model, file)
+
 
 if __name__ == "__main__":
     trainer = StockTrainer()
-    df = trainer.prepare_data()
-    X_train, y_train, X_test, y_test = trainer.split_data(df)
+    samples = trainer.prepare_data()
+    X_train, y_train, X_test, y_test = trainer.split_data(samples)
     trainer.train(X_train, y_train)
-    trainer.evaluate(X_test, y_test)
+    print(f"Training outcomes: {len(y_train)} | Test outcomes: {len(y_test)}")
+    print("Matrices show actual rows and predicted columns [flat/down, up].")
+    for name, scores in trainer.evaluate(X_test, y_test).items():
+        print(f"{name}: accuracy {scores['accuracy']:.2%}, balanced accuracy {scores['balanced']:.2%}")
+        print(scores["matrix"])
     trainer.save_model()
-
-
-# #get data, 
-# fetcher = StockFetcher()
-# data = fetcher.fetch()
-
-# #create features and label
-# data['MA50'] = data['Close'].rolling(window=50).mean()
-# data['MA200'] = data['Close'].rolling(window=200).mean()
-# data['Daily Return'] = data['Close'].pct_change()*100
-# data['Target'] = data['Close'].shift(-1)
-# data = data.dropna()
-
-# # define features and labels
-# features = ['Close', 'MA50', 'MA200', 'Daily Return']
-# X = data[features]
-# y = data['Target']
-
-# #split into train/test 
-# from sklearn.model_selection import train_test_split
-# # shuffle=False because this is time-series data
-# X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, shuffle=False)
-# from sklearn.linear_model import LinearRegression
-# model = LinearRegression()
-# model.fit(X_train, y_train)
-# predictions = model.predict(X_test)
-# for i in range(5):
-#     print(f"Predicted: ${predictions[i]:.2f}  |  Actual: ${y_test.iloc[i]:.2f}")
-
-# from sklearn.metrics import mean_absolute_error, r2_score
-# mae = mean_absolute_error(y_test, predictions)
-# r2 = r2_score(y_test, predictions)
-
-# print(f"\nModel Accuracy:")
-# print(f"MAE:  ${mae:.2f} average error per prediction")
-# print(f"R²:   {r2:.4f}")
-
-# from sklearn.tree import DecisionTreeRegressor
-
-# tree_model = DecisionTreeRegressor(max_depth=10)
-# tree_model.fit(X_train, y_train)
-# tree_predictions = tree_model.predict(X_test)
-
-# tree_mae = mean_absolute_error(y_test, tree_predictions)
-# tree_r2 = r2_score(y_test, tree_predictions)
-
-# print(f"\nDecision Tree Accuracy:")
-# print(f"MAE:  ${tree_mae:.2f} average error per prediction")
-# print(f"R²:   {tree_r2:.4f}")
-
-# from sklearn.ensemble import RandomForestRegressor
-
-# forest_model = RandomForestRegressor(n_estimators=100)
-# forest_model.fit(X_train, y_train)
-# forest_predictions = forest_model.predict(X_test)
-
-# forest_mae = mean_absolute_error(y_test, forest_predictions)
-# forest_r2 = r2_score(y_test, forest_predictions)
-
-# print(f"\nRandom Forest Accuracy:")
-# print(f"MAE:  ${forest_mae:.2f} average error per prediction")
-# print(f"R²:   {forest_r2:.4f}")
+    print(f"Saved {MODEL_PATH.name} using only training outcomes through 2023.")

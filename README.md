@@ -66,4 +66,17 @@ The notebook and chart script download data through [StockFetcher](fetcher.py) u
 | Regenerate the three README charts | Run `python export_charts.py`. This replaces the PNGs in [images](images/). |
 | Inspect the implementation | [Data retrieval](fetcher.py) · [Statistics](analyzer.py) · [Interactive charts](visualizer.py) · [Figure export](export_charts.py) |
 
+## Verification
+
+The [pytest suite](tests/) runs offline with small price series and simulated downloads. It checks the benchmark comparison, volatility, drawdowns, Sharpe ratio, beta, historical VaR, rolling windows, charts and chronological model split.
+
+```bash
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
+```
+
+## Predicting next-session direction
+
+On 502 AAPL outcomes in 2024–2025, the random forest classified **46.22%** correctly. Always choosing the more frequent training class scored **54.38%**. The model fell short of that baseline. The [evaluation report](docs/model-evaluation.md) explains how the dates were split, where the model made mistakes and how to reproduce the experiment.
+
 [MIT license](LICENSE)

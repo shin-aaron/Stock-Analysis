@@ -6,3 +6,4 @@ models/*.pkl
 .venv/
 .ipynb_checkpoints/
 adjusted_closes.csv
+.pytest_cache/
