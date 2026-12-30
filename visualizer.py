@@ -64,4 +64,38 @@ class StockVisualizer:
         ax3.set_ylabel("Value ($)")
         ax3.legend()
         plt.tight_layout()
+
+        # Risk analysis figure
+        fig2, (ax4, ax5) = plt.subplots(
+            2, 1, figsize=(12, 6), sharex=True
+        )
+
+        # Maximum drawdown
+        ax4.plot(
+            dt.index,
+            dt["Drawdown"],
+            color="crimson"
+        )
+
+        ax4.set_ylabel("Drawdown (%)")
+        ax4.set_title(f"{self.ticker} Risk Over Time")
+
+        # Rolling volatility
+        vol = dt["Rolling Volatility"].dropna()
+
+        if vol.empty:
+            ax5.set_title("Download at least 31 trading days for volatility")
+
+        else:
+            ax5.plot(
+                vol.index,
+                vol,
+                color="teal",
+                marker="." if len(vol) == 1 else None
+            )
+
+        ax5.set_ylabel("30-Day Volatility (Annualized %)")
+        ax5.set_xlabel("Date")
+
+        fig2.tight_layout()
         plt.show()

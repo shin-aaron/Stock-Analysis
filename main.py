@@ -1,3 +1,4 @@
+import pandas as pd
 from fetcher import StockFetcher
 from analyzer import StockAnalyzer
 from visualizer import StockVisualizer
@@ -35,17 +36,28 @@ def main():
 ════════════════════════════════════════
         {ticker} Stock Analysis — {period}
 ════════════════════════════════════════
-Start Price:       {summary['start price']:.2f}
-End Price:         {summary['end price']:.2f}
-{ticker} Return:        {summary['total return']:+.2f}%
-SPY Return:        {spy_return:+.2f}%
-Return Gap:        {summary['total return'] - spy_return:+.2f} percentage points
-{ticker} Volatility:        {summary['volatility']:.2f}%
-{ticker} Best Day:          {summary['best day']:+.2f}% ({summary['best date']})
-{ticker} Worst Day:         {summary['worst day']:+.2f}% ({summary['worst date']})
+Start Price:         {summary['start price']:.2f}
+End Price:           {summary['end price']:.2f}
+{ticker} Return:         {summary['total return']:+.2f}%
+SPY Return:          {spy_return:+.2f}%
+Return Gap:          {summary['total return'] - spy_return:+.2f} percentage points
+{ticker} Volatility:     {summary['volatility']:.2f}%
+{ticker} Best Day:       {summary['best day']:+.2f}% ({summary['best date']})
+{ticker} Worst Day:      {summary['worst day']:+.2f}% ({summary['worst date']})
 ════════════════════════════════════════
         """)
 
+        # Calculate risk metrics
+        risk = analyzer_obj.calculate_risk_metrics()
+
+        # Display risk metrics
+        print(f"Risk metrics for {ticker}")
+
+        for label, value in risk.items():
+              result = "N/A" if pd.isna(value) else f"{value:.2f}"
+              print(f"{label}: {result}")
+
+        print()
         # Visualize data
         visual_obj = StockVisualizer(analyzer_obj.filtered, ticker)
         visual_obj.plot()

@@ -59,6 +59,49 @@ class StockAnalyzer:
             self.filtered["Close"].pct_change(fill_method=None) * 100
         )
 
+    def calculate_risk_metrics(self):
+        df = self.filtered
+
+        stock = df["Daily Return"].dropna()
+        spy = df["SPY Close"].pct_change(fill_method=None).dropna() * 100
+
+        # 1. Maximum Drawdown
+        df["Drawdown"] = (
+            df["Close"] / df["Close"].cummax() - 1
+        ) * 100
+
+        # 2. Rolling Volatility
+        history = self.data["Close"].pct_change(fill_method=None) * 100
+
+        df["Rolling Volatility"] = (
+            history.rolling(30).std() * (252 ** 0.5)
+        )
+
+        # 3. Correlation, Beta and Sharpe Ratio
+        correlation = beta = sharpe = None
+
+        if spy.std() > 0:
+            beta = stock.cov(spy) / spy.var()
+
+            if stock.std() > 0:
+                correlation = stock.corr(spy)
+
+        if stock.std() > 0:
+            sharpe = stock.mean() / stock.std() * (252 ** 0.5)
+
+        # 4. Historical Value at Risk (95%)
+        var_95 = -stock.quantile(0.05) if len(stock) >= 100 else None
+
+        return {
+            "Max drawdown (%)": df["Drawdown"].min(),
+            "Latest 30-day volatility (annualized %)":
+                df["Rolling Volatility"].iloc[-1],
+            "Correlation with SPY": correlation,
+            "Beta vs SPY": beta,
+            "Annualized Sharpe (0% risk-free)": sharpe,
+            "1-day historical VaR at 95% (%)": var_95,
+        }
+
     def get_summary(self):
         start_price=self.filtered["Close"].iloc[0]
         end_price=self.filtered['Close'].iloc[-1]
