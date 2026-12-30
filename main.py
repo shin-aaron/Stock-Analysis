@@ -17,6 +17,15 @@ def main():
         # Analyze data
         analyzer_obj = StockAnalyzer(data)
         analyzer_obj.filter_period(period)
+
+        # Fetch benchmark data
+        spy_data = data if ticker == "SPY" else StockFetcher(
+                "SPY", start, end
+        ).fetch()
+
+        # Compare stock against SPY
+        spy_return = analyzer_obj.compare_with_spy(spy_data)
+
         analyzer_obj.calculate_moving_averages()
         analyzer_obj.calculate_daily_returns()
         summary = analyzer_obj.get_summary()
@@ -28,10 +37,12 @@ def main():
 ════════════════════════════════════════
 Start Price:       {summary['start price']:.2f}
 End Price:         {summary['end price']:.2f}
-Total Return:      {summary['total return']:+.2f}%
-Volatility:        {summary['volatility']:.2f}%
-Best Day:          {summary['best day']:+.2f}% ({summary['best date']})
-Worst Day:         {summary['worst day']:+.2f}% ({summary['worst date']})
+{ticker} Return:        {summary['total return']:+.2f}%
+SPY Return:        {spy_return:+.2f}%
+Return Gap:        {summary['total return'] - spy_return:+.2f} percentage points
+{ticker} Volatility:        {summary['volatility']:.2f}%
+{ticker} Best Day:          {summary['best day']:+.2f}% ({summary['best date']})
+{ticker} Worst Day:         {summary['worst day']:+.2f}% ({summary['worst date']})
 ════════════════════════════════════════
         """)
 

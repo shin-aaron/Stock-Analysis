@@ -10,7 +10,7 @@ class StockVisualizer:
     def plot(self):
         dt = self.filtered_data
         sns.set_theme(style="whitegrid")
-        fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(14, 9))
+        fig, (ax1, ax2, ax3) = plt.subplots(3, 1, figsize=(14, 13))
 
         start = dt.index[0].strftime("%Y-%m-%d")
         end = dt.index[-1].strftime("%Y-%m-%d")
@@ -38,6 +38,30 @@ class StockVisualizer:
         ax2.set_title(f"{self.ticker} Daily Return Distribution")
         ax2.set_xlabel("Daily Return (%)")
         ax2.set_ylabel("Frequency")
+        # Benchmark comparison
+        ax3.plot(
+            dt.index,
+            dt["Stock Growth"],
+            label=self.ticker,
+            color="blue"
+        )
 
+        ax3.plot(
+            dt.index,
+            dt["SPY Growth"],
+            label="SPY",
+            color="orange",
+            linestyle="--"
+        )
+
+        ax3.axhline(100, color="gray", linestyle=":", linewidth=1)
+
+        ax3.set_title(
+            f"Growth of $100: {self.ticker} vs. SPY ({start} to {end})"
+        )
+
+        ax3.set_xlabel("Date")
+        ax3.set_ylabel("Value ($)")
+        ax3.legend()
         plt.tight_layout()
         plt.show()

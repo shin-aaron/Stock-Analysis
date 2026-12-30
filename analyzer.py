@@ -25,6 +25,28 @@ class StockAnalyzer:
         if len(self.filtered) < 3:
             raise ValueError("Select a longer period to calculate volatility.")
         return self.filtered
+
+    def compare_with_spy(self, spy_data):
+        # Align both stocks by trading date
+        spy_close = spy_data["Close"].rename("SPY Close")
+
+        df = self.filtered.join(spy_close, how="inner")
+        df = df.dropna(subset=["Close", "SPY Close"]).sort_index()
+
+        if len(df) < 3:
+            raise ValueError("Need at least 3 shared trading dates.")
+
+        # Normalize both prices to $100
+        df["Stock Growth"] = df["Close"] / df["Close"].iloc[0] * 100
+        df["SPY Growth"] = df["SPY Close"] / df["SPY Close"].iloc[0] * 100
+
+        self.filtered = df
+
+        # Calculate SPY total return
+        spy_start = df["SPY Close"].iloc[0]
+        spy_end = df["SPY Close"].iloc[-1]
+
+        return (spy_end - spy_start) / spy_start * 100
     
     def calculate_moving_averages(self):
         for window in [50, 200]:
