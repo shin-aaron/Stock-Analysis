@@ -3,3 +3,6 @@ __pycache__/
 *.pyc
 .DS_Store
 models/*.pkl
+.venv/
+.ipynb_checkpoints/
+adjusted_closes.csv
